@@ -16,16 +16,10 @@ from telegram.ext import (
 )
 
 # ================= CONFIG =================
-# Ivide ningalude main Telegram bot token kodukkuka
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "8619836248:AAG2DDWEMDy6A6n6nJLk6C_hITpnayKYygY")
+BOT_TOKEN = "8619836248:AAG2DDWEMDy6A6n6nJLk6C_hITpnayKYygY"
+LOG_BOT_TOKEN = "8619836248:AAG2DDWEMDy6A6n6nJLk6C_hITpnayKYygY"
+LOG_CHAT_ID = "7212602902"
 
-# Logs ayakkaan separate bot token venamengil ivide kodukkuka (illengil BOT_TOKEN thanne use cheyyum)
-LOG_BOT_TOKEN = os.environ.get("8619836248:AAG2DDWEMDy6A6n6nJLk6C_hITpnayKYygY", BOT_TOKEN)
-
-# Logs varanulla Telegram Chat / User ID
-LOG_CHAT_ID = os.environ.get("LOG_CHAT_ID", "7212602902")
-
-# Flask server port
 PORT = int(os.environ.get("PORT", "10000"))
 
 GAMES = {
@@ -561,4 +555,4 @@ def run_bot_thread():
 if __name__ == "__main__":
     threading.Thread(target=run_bot_thread, daemon=True).start()
     logger.info("Flask server starting on port %s...", PORT)
-    flask_app.run(host="0.0.0.0", port=PORT)
+    flask_app.run(host="0.0.0.0", port=PORT, use_reloader=False)
