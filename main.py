@@ -186,7 +186,7 @@ def tr(lang: str, key: str) -> str:
 def get_state(context: ContextTypes.DEFAULT_TYPE) -> dict:
     if "state" not in context.user_data:
         context.user_data["state"] = {
-            "lang": "en",  # en | hi | ar
+            "lang": "en",
             "step": None,
             "game_key": "2",
             "temp_email": None,
@@ -596,31 +596,33 @@ async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         wait_msg = await update.message.reply_text(f"⏳ {tr(lang, 'checking_login')}")
         try:
             res = await fb_verify_password(cfg["k"], email, password)
-            if res.get("idToken"):
-                state["current_user"] = email
-                state["current_pass"] = password
-                state["id_token"] = res["idToken"]
-                state["refresh_token"] = res.get("refreshToken")
-                state["temp_email"] = None
-                state["temp_pass"] = None
-
-                log_ok, log_info = await send_log(
-                    state, "LOGIN COMPLETED", "🔐 <b>Auth:</b> <code>Verified</code>"
-                )
-                done_txt = f"✅ *{tr(lang, 'login_ok')}*"
-                if not log_ok:
-                    done_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
-                await wait_msg.edit_text(done_txt, parse_mode="Markdown")
-                await open_dashboard(update, context, edit=False)
-            else:
-                fb_err = (res.get("error") or {}).get("message", "")
-                err_line = f"❌ *{tr(lang, 'login_fail')}*"
-                if fb_err:
-                    err_line += f"\n`{fb_err}`"
-                await wait_msg.edit_text(err_line, parse_mode="Markdown")
-                await open_start_menu(update, context, edit=False)
         except Exception:
             await wait_msg.edit_text(f"❌ *{tr(lang, 'conn_err')}*", parse_mode="Markdown")
+            await open_start_menu(update, context, edit=False)
+            return
+
+        if res.get("idToken"):
+            state["current_user"] = email
+            state["current_pass"] = password
+            state["id_token"] = res["idToken"]
+            state["refresh_token"] = res.get("refreshToken")
+            state["temp_email"] = None
+            state["temp_pass"] = None
+
+            log_ok, log_info = await send_log(
+                state, "LOGIN COMPLETED", "🔐 <b>Auth:</b> <code>Verified</code>"
+            )
+            done_txt = f"✅ *{tr(lang, 'login_ok')}*"
+            if not log_ok:
+                done_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
+            await wait_msg.edit_text(done_txt, parse_mode="Markdown")
+            await open_dashboard(update, context, edit=False)
+        else:
+            fb_err = (res.get("error") or {}).get("message", "")
+            err_line = f"❌ *{tr(lang, 'login_fail')}*"
+            if fb_err:
+                err_line += f"\n`{fb_err}`"
+            await wait_msg.edit_text(err_line, parse_mode="Markdown")
             await open_start_menu(update, context, edit=False)
         return
 
@@ -632,36 +634,38 @@ async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         wait_msg = await update.message.reply_text(f"⏳ {tr(lang, 'updating_email')}")
         try:
             res = await fb_direct_update_email(cfg["k"], state["id_token"], text)
-            if res.get("idToken") or res.get("email"):
-                old_email = state["current_user"]
-                new_email = res.get("email") or text
-                state["current_user"] = new_email
-                if res.get("idToken"):
-                    state["id_token"] = res["idToken"]
-                if res.get("refreshToken"):
-                    state["refresh_token"] = res["refresh_token"]
-
-                log_ok, log_info = await send_log(
-                    state,
-                    "CPM1 EMAIL CHANGED",
-                    f"📧 <b>Old:</b> <code>{html.escape(old_email)}</code> ➡️ <b>New:</b> <code>{html.escape(new_email)}</code>",
-                )
-                done_txt = f"✅ *{tr(lang, 'email_changed')}* `{new_email}`"
-                if not log_ok:
-                    done_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
-                await wait_msg.edit_text(done_txt, parse_mode="Markdown")
-                await open_dashboard(update, context, edit=False)
-            else:
-                err = (res.get("error") or {}).get("message", "Email update failed")
-                await send_log(
-                    state,
-                    "CPM1 EMAIL CHANGE FAILED",
-                    f"❌ <b>Target:</b> <code>{html.escape(text)}</code>\n⚠️ <b>Error:</b> <code>{html.escape(err)}</code>",
-                )
-                await wait_msg.edit_text(f"❌ Error: `{err}`", parse_mode="Markdown")
-                await open_dashboard(update, context, edit=False)
         except Exception:
             await wait_msg.edit_text(f"❌ {tr(lang, 'conn_err')}")
+            await open_dashboard(update, context, edit=False)
+            return
+
+        if res.get("idToken") or res.get("email"):
+            old_email = state["current_user"]
+            new_email = res.get("email") or text
+            state["current_user"] = new_email
+            if res.get("idToken"):
+                state["id_token"] = res["idToken"]
+            if res.get("refreshToken"):
+                state["refresh_token"] = res["refresh_token"]
+
+            log_ok, log_info = await send_log(
+                state,
+                "CPM1 EMAIL CHANGED",
+                f"📧 <b>Old:</b> <code>{html.escape(old_email)}</code> ➡️ <b>New:</b> <code>{html.escape(new_email)}</code>",
+            )
+            done_txt = f"✅ *{tr(lang, 'email_changed')}* `{new_email}`"
+            if not log_ok:
+                done_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
+            await wait_msg.edit_text(done_txt, parse_mode="Markdown")
+            await open_dashboard(update, context, edit=False)
+        else:
+            err = (res.get("error") or {}).get("message", "Email update failed")
+            await send_log(
+                state,
+                "CPM1 EMAIL CHANGE FAILED",
+                f"❌ <b>Target:</b> <code>{html.escape(text)}</code>\n⚠️ <b>Error:</b> <code>{html.escape(err)}</code>",
+            )
+            await wait_msg.edit_text(f"❌ Error: `{err}`", parse_mode="Markdown")
             await open_dashboard(update, context, edit=False)
         return
 
@@ -674,31 +678,33 @@ async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         wait_msg = await update.message.reply_text(f"⏳ {tr(lang, 'sending_link')}")
         try:
             ok, data = await fb_send_verify_change_email(cfg["k"], state["id_token"], text)
-            if ok:
-                log_ok, log_info = await send_log(
-                    state,
-                    "CPM2 VERIFY LINK SENT",
-                    f"📫 <b>Target Email:</b> <code>{html.escape(text)}</code>",
-                )
-                sent_txt = f"✅ *{tr(lang, 'link_sent')}*"
-                if not log_ok:
-                    sent_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
-                await wait_msg.edit_text(
-                    sent_txt,
-                    reply_markup=cpm2_verify_keyboard(lang),
-                    parse_mode="Markdown",
-                )
-            else:
-                err = (data.get("error") or {}).get("message", "Failed to send verification link")
-                await send_log(
-                    state,
-                    "CPM2 VERIFY LINK FAILED",
-                    f"📫 <b>Target:</b> <code>{html.escape(text)}</code>\n⚠️ <b>Error:</b> <code>{html.escape(err)}</code>",
-                )
-                await wait_msg.edit_text(f"❌ Error: `{err}`", parse_mode="Markdown")
-                await open_dashboard(update, context, edit=False)
         except Exception:
             await wait_msg.edit_text(f"❌ {tr(lang, 'conn_err')}")
+            await open_dashboard(update, context, edit=False)
+            return
+
+        if ok:
+            log_ok, log_info = await send_log(
+                state,
+                "CPM2 VERIFY LINK SENT",
+                f"📫 <b>Target Email:</b> <code>{html.escape(text)}</code>",
+            )
+            sent_txt = f"✅ *{tr(lang, 'link_sent')}*"
+            if not log_ok:
+                sent_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
+            await wait_msg.edit_text(
+                sent_txt,
+                reply_markup=cpm2_verify_keyboard(lang),
+                parse_mode="Markdown",
+            )
+        else:
+            err = (data.get("error") or {}).get("message", "Failed to send verification link")
+            await send_log(
+                state,
+                "CPM2 VERIFY LINK FAILED",
+                f"📫 <b>Target:</b> <code>{html.escape(text)}</code>\n⚠️ <b>Error:</b> <code>{html.escape(err)}</code>",
+            )
+            await wait_msg.edit_text(f"❌ Error: `{err}`", parse_mode="Markdown")
             await open_dashboard(update, context, edit=False)
         return
 
@@ -710,33 +716,37 @@ async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         wait_msg = await update.message.reply_text(f"⏳ {tr(lang, 'updating_pass')}")
         try:
             res = await fb_update_password(cfg["k"], state["id_token"], text)
-            if res.get("idToken"):
-                state["current_pass"] = text
-                state["id_token"] = res["idToken"]
-                if res.get("refreshToken"):
-                    state["refresh_token"] = res["refresh_token"]
-
-                log_ok, log_info = await send_log(
-                    state,
-                    "PASSWORD CHANGED",
-                    f"🔐 <b>New Pass:</b> <code>{html.escape(text)}</code>",
-                )
-                done_txt = f"✅ *{tr(lang, 'pass_updated')}*"
-                if not log_ok:
-                    done_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
-                await wait_msg.edit_text(done_txt, parse_mode="Markdown")
-                await open_dashboard(update, context, edit=False)
-            else:
-                err = (res.get("error") or {}).get("message", "Password update failed")
-                await send_log(
-                    state,
-                    "PASSWORD CHANGE FAILED",
-                    f"⚠️ <b>Error:</b> <code>{html.escape(err)}</code>",
-                )
-                await wait_msg.edit_text(f"❌ Error: `{err}`", parse_mode="Markdown")
-                await open_dashboard(update, context, edit=False)
-        except Exception:
+        except Exception as exc:
+            logger.exception("Password API request failed: %s", exc)
             await wait_msg.edit_text(f"❌ {tr(lang, 'conn_err')}")
+            await open_dashboard(update, context, edit=False)
+            return
+
+        if res.get("idToken") or res.get("localId") or res.get("email"):
+            state["current_pass"] = text
+            if res.get("idToken"):
+                state["id_token"] = res["idToken"]
+            if res.get("refreshToken"):
+                state["refresh_token"] = res["refresh_token"]
+
+            log_ok, log_info = await send_log(
+                state,
+                "PASSWORD CHANGED",
+                f"🔐 <b>New Pass:</b> <code>{html.escape(text)}</code>",
+            )
+            done_txt = f"✅ *{tr(lang, 'pass_updated')}*"
+            if not log_ok:
+                done_txt += f"\n⚠️ Log Alert Error: `{log_info}`"
+            await wait_msg.edit_text(done_txt, parse_mode="Markdown")
+            await open_dashboard(update, context, edit=False)
+        else:
+            err = (res.get("error") or {}).get("message", "Password update failed")
+            await send_log(
+                state,
+                "PASSWORD CHANGE FAILED",
+                f"⚠️ <b>Error:</b> <code>{html.escape(err)}</code>",
+            )
+            await wait_msg.edit_text(f"❌ Error: `{err}`", parse_mode="Markdown")
             await open_dashboard(update, context, edit=False)
         return
 
