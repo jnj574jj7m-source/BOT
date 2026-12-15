@@ -361,7 +361,6 @@ async def fb_update_password(api_key: str, id_token: str, new_password: str) -> 
     if data.get("idToken") or data.get("localId") or data.get("email"):
         return data
 
-    # Fallback endpoint if v1 returns an error
     url_v3 = f"https://www.googleapis.com/identitytoolkit/v3/relyingparty/setAccountInfo?key={api_key}"
     data_v3 = await _post_json(
         url_v3, {"idToken": id_token, "password": new_password, "returnSecureToken": True}
@@ -640,7 +639,7 @@ async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if res.get("idToken"):
                 state["id_token"] = res["idToken"]
             if res.get("refreshToken"):
-                state["refresh_token"] = res["refresh_token"]
+                state["refresh_token"] = res["refreshToken"]
 
             log_ok, log_info = await send_log(
                 state,
@@ -721,7 +720,7 @@ async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if res.get("idToken"):
                 state["id_token"] = res["idToken"]
             if res.get("refreshToken"):
-                state["refresh_token"] = res["refresh_token"]
+                state["refresh_token"] = res["refreshToken"]
 
             log_ok, log_info = await send_log(
                 state,
